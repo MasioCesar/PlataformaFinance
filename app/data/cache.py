@@ -31,6 +31,10 @@ def get_cached_data(ticker: str) -> dict:
     data = cache[ticker]
     last_updated_str = data.get("last_updated")
     
+    # Se tiver fundamentals recente mas price velho, ainda queremos os dados?
+    # Por enquanto mantemos a lógica original: se o "last_updated" (geral) for muito velho, retorna None.
+    # O ideal seria verificar validade por campo, mas vamos manter simples.
+    
     if not last_updated_str:
         return None
         
@@ -41,6 +45,11 @@ def get_cached_data(ticker: str) -> dict:
     return data
 
 def update_cached_data(ticker: str, price: float, dividends_series: pd.Series):
+    """
+    Updates price and dividends, overwriting these specific fields but preserving others if possible?
+    Current implementation overwrites EVERYTHING.
+    Refactoring to preserve other keys (like fundamentals).
+    """
     cache = load_cache()
     
     # Serializa Série de Dividendos para Lista de Dicts
@@ -51,12 +60,29 @@ def update_cached_data(ticker: str, price: float, dividends_series: pd.Series):
                 "date": date.strftime("%Y-%m-%d"),
                 "value": float(value)
             })
-            
-    cache[ticker] = {
-        "last_updated": datetime.now().isoformat(),
-        "price": price,
-        "dividends": dividends_list
-    }
+    
+    # Preserve existing data if any
+    existing = cache.get(ticker, {})
+    
+    existing["last_updated"] = datetime.now().isoformat()
+    existing["price"] = price
+    existing["dividends"] = dividends_list
+    
+    cache[ticker] = existing
+    save_cache(cache)
+
+def update_cached_data_full(ticker: str, updates: dict):
+    """
+    Merges 'updates' dict into the existing cache entry for 'ticker'.
+    This allows updating only 'fundamentals' without touching 'price' or 'dividends'.
+    """
+    cache = load_cache()
+    
+    if ticker not in cache:
+        cache[ticker] = {}
+        
+    # Merge
+    cache[ticker].update(updates)
     
     save_cache(cache)
 

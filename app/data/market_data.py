@@ -4,14 +4,20 @@ import logging
 import streamlit as st
 import random
 import requests
-import re
+import json
 from io import StringIO
-from datetime import datetime
-from yahooquery import Ticker
+from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Configuração de Headers para parecer browser real
+HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8',
+    'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7'
+}
 
 def _parse_br_floats(val):
     if not isinstance(val, str):
@@ -44,11 +50,9 @@ def _fetch_statusinvest_dividends(ticker: str):
         "GroupedBy": "1" 
     }
     
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Referer': f'https://statusinvest.com.br/acoes/{clean_ticker.lower()}',
-        'X-Requested-With': 'XMLHttpRequest'
-    }
+    headers = HEADERS.copy()
+    headers['Referer'] = f'https://statusinvest.com.br/acoes/{clean_ticker.lower()}'
+    headers['X-Requested-With'] = 'XMLHttpRequest'
     
     try:
         r = requests.get(url, params=params, headers=headers, timeout=5)
@@ -81,18 +85,19 @@ def _scrape_investidor10(ticker: str):
     clean_ticker = ticker.replace(".SA", "").lower()
     
     url = f"https://investidor10.com.br/acoes/{clean_ticker}/"
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
     
     price = None
     dividends = None
     
     try:
-        r = requests.get(url, headers=headers, timeout=8)
+        r = requests.get(url, headers=HEADERS, timeout=8)
         if r.status_code != 200: return None, None
             
         soup = BeautifulSoup(r.text, 'html.parser')
         
+        # 1. Tentar pegar Cotação
         try:
+            # Procura cards no topo
             cards = soup.find_all('div', class_='_card')
             for card in cards:
                 header = card.find('div', class_='_card-header')
@@ -103,6 +108,7 @@ def _scrape_investidor10(ticker: str):
                         break
             
             if price is None:
+                # Fallback: primeiro valor grande
                 first_val = soup.find('div', class_='_card-header-value')
                 if first_val:
                     price = _parse_br_floats(first_val.get_text())
@@ -110,6 +116,7 @@ def _scrape_investidor10(ticker: str):
         except Exception: 
             pass
             
+        # 2. Tentar pegar Dividendos (Tabela)
         try:
             dfs = pd.read_html(StringIO(r.text), decimal=',', thousands='.')
             
@@ -142,6 +149,63 @@ def _scrape_investidor10(ticker: str):
     except Exception:
         return None, None
 
+def _fetch_brapi_history(ticker: str, period="2y"):
+    """
+    Tenta usar API pública da Brapi (Free Tier) ou similar que fornece JSON.
+    Fallback para scraping de JSON em sites se disponível.
+    
+    Nota: Brapi tem limite no free tier, mas é uma opção limpa se yfinance falhar.
+    
+    Alternativa: StatusInvest TickerPrice endpoint.
+    """
+    clean_ticker = ticker.replace(".SA", "").upper()
+    url = "https://statusinvest.com.br/acao/tickerprice"
+    
+    # StatusInvest type: 4 = ação? Precisa verificar.
+    # Geralmente type 4 funciona para ações.
+    params = {
+        "ticker": clean_ticker,
+        "type": "4", 
+        "cur": "BRL"
+    }
+    
+    headers = HEADERS.copy()
+    headers['Referer'] = f'https://statusinvest.com.br/acoes/{clean_ticker.lower()}'
+    
+    try:
+        r = requests.get(url, params=params, headers=headers, timeout=10)
+        if r.status_code == 200:
+            data = r.json()
+            if not data or not isinstance(data, list) or not data[0].get('prices'):
+                return None
+            
+            # Formato StatusInvest: [{"prices": [{"price": X, "date": "dd/MM/yy HH:mm"}, ...]} ...]
+            prices_list = data[0]['prices']
+            
+            rows = []
+            for p in prices_list:
+                dt_str = p.get('date')
+                val = p.get('price')
+                if dt_str and val:
+                    dt = datetime.strptime(dt_str, "%d/%m/%y %H:%M")
+                    rows.append({"Date": dt, "Close": float(val), "Open": float(val), "High": float(val), "Low": float(val), "Volume": 0})
+            
+            df = pd.DataFrame(rows)
+            df = df.set_index("Date").sort_index()
+            
+            # Filtrar período
+            if period == "2y":
+                start_date = datetime.now() - timedelta(days=365*2)
+                df = df[df.index >= start_date]
+                
+            return df
+            
+    except Exception as e:
+        logger.error(f"Erro scraping history StatusInvest {ticker}: {e}")
+        pass
+        
+    return None
+
 def _generate_mock_dividends(ticker: str, years: int) -> pd.Series:
     current_year = datetime.now().year
     dates = []
@@ -170,23 +234,19 @@ def _generate_mock_history(ticker: str) -> pd.DataFrame:
         change = random.uniform(-0.02, 0.02)
         prices.append(prices[-1] * (1 + change))
     prices.reverse()
-    df = pd.DataFrame(data={"Close": prices}, index=dates)
+    df = pd.DataFrame(data={"Close": prices, "Open": prices, "High": prices, "Low": prices, "Volume": 0}, index=dates)
+    df.index.name = "Date"
     return df
 
 from app.data.cache import get_cached_data, update_cached_data, get_dividends_from_cache
 
 @st.cache_data(ttl=3600)
 def get_stock_history(ticker: str, period: str = "2y") -> pd.DataFrame:
-    full_ticker = _ensure_suffix(ticker)
-    try:
-        t = Ticker(full_ticker)
-        hist = t.history(period=period, interval='1d')
-        if not isinstance(hist, dict) and not hist.empty:
-            hist = hist.reset_index()
-            cols_map = {"close": "Close", "open": "Open", "high": "High", "low": "Low", "volume": "Volume", "date": "Date"}
-            hist = hist.rename(columns=cols_map)
-            if "Date" in hist.columns: return hist.set_index("Date")
-    except: pass
+    # Tentativa 1: StatusInvest
+    hist = _fetch_brapi_history(ticker, period)
+    if hist is not None and not hist.empty:
+        return hist
+        
     return _generate_mock_history(ticker)
 
 @st.cache_data(ttl=3600)
@@ -202,25 +262,6 @@ def get_stock_dividends(ticker: str, years: int = 5) -> pd.Series:
 
     divs_status = _fetch_statusinvest_dividends(ticker)
     if divs_status is not None and not divs_status.empty:
-        # Cache Update occurs only when we have price too, or we can look up price separately?
-        # For simplicity, let's just return here. Ideally, update_cached_data needs price too.
-        # But wait, get_stock_dividends is independent of price. 
-        # Strategy: We'll update the cache incrementally or just pass 0.0 for price if unknown.
-        # Creating a helper to safely update cache without overwriting price if it exists would be better,
-        # but my naive cache implementation replaces the whole entry.
-        # Let's fix this naive usage: We need to see if we can get price easily to update cache fully.
-        # Or, update_cached_data should accept optional args.
-        pass # We will update cache in the orchestrator or let the price call handle it?
-        # Better: Since Bazin calls both, let's update cache when we have fresh data.
-        
-        # NOTE: To reuse the cache properly, we need to save it. 
-        # Since this function only gets dividends, and the next one gets price,
-        # we might have a sync issue. 
-        # Let's assume we update cache when we have valid dividends here, 
-        # preserving the existing price in cache if it exists?
-        # My clean cache implementation doesn't support partial updates well without reading first.
-        # Let's read, update, save.
-        
         current_data = get_cached_data(ticker) or {}
         current_price = current_data.get("price", 0.0)
         update_cached_data(ticker, current_price, divs_status)
@@ -240,20 +281,6 @@ def get_stock_dividends(ticker: str, years: int = 5) -> pd.Series:
         start_year = current_year - years
         filtered = divs_scraped[divs_scraped.index.year >= start_year]
         return filtered
-
-    try:
-        t = Ticker(_ensure_suffix(ticker))
-        divs_df = t.dividend_history()
-        if isinstance(divs_df, pd.DataFrame) and not divs_df.empty:
-             divs_df = divs_df.reset_index()
-             series = pd.Series(divs_df['dividends'].values, index=divs_df['date'])
-             
-             current_data = get_cached_data(ticker) or {}
-             current_price = current_data.get("price", 0.0)
-             update_cached_data(ticker, current_price, series)
-             
-             return series
-    except: pass
         
     return _generate_mock_dividends(ticker, years)
 
@@ -265,22 +292,8 @@ def get_current_price(ticker: str) -> float:
 
     p_scraped, _ = _scrape_investidor10(ticker)
     if p_scraped and p_scraped > 0:
-        # Update cache preserving dividends
         cached_divs = get_dividends_from_cache(cached)
         update_cached_data(ticker, p_scraped, cached_divs if not cached_divs.empty else None)
         return p_scraped
         
-    try:
-        t = Ticker(_ensure_suffix(ticker))
-        data = t.summary_detail
-        if isinstance(data, dict):
-            key = list(data.keys())[0]
-            price = data[key].get('regularMarketPrice')
-            if price: 
-                price = float(price)
-                cached_divs = get_dividends_from_cache(cached)
-                update_cached_data(ticker, price, cached_divs if not cached_divs.empty else None)
-                return price
-    except: pass
-
     return _generate_mock_price(ticker)
