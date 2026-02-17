@@ -1,0 +1,578 @@
+[
+    {
+        "date": "2023-05-31",
+        "ticker": "KEPL3",
+        "type": "C",
+        "qty": 25,
+        "price": 8.17,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-05-31",
+        "ticker": "AURE3",
+        "type": "C",
+        "qty": 52,
+        "price": 14.21,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-05-31",
+        "ticker": "TAEE11",
+        "type": "C",
+        "qty": 16,
+        "price": 37.40,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-06-06",
+        "ticker": "ABCB4",
+        "type": "C",
+        "qty": 25,
+        "price": 17.43,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-06-06",
+        "ticker": "SARE11",
+        "type": "C",
+        "qty": 5,
+        "price": 64.81,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-06-09",
+        "ticker": "KLBN4",
+        "type": "C",
+        "qty": 99,
+        "price": 4.21,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-06-09",
+        "ticker": "KEPL3",
+        "type": "C",
+        "qty": 10,
+        "price": 8.76,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-06-15",
+        "ticker": "VALE3",
+        "type": "C",
+        "qty": 5,
+        "price": 68.98,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-06-26",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 10,
+        "price": 29.40,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-06-26",
+        "ticker": "VALE3",
+        "type": "C",
+        "qty": 3,
+        "price": 66.05,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-06-28",
+        "ticker": "KLBN4",
+        "type": "C",
+        "qty": 50,
+        "price": 4.41,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-07-06",
+        "ticker": "KLBN4",
+        "type": "C",
+        "qty": 121,
+        "price": 4.32,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-07-12",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 25,
+        "price": 30.74,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-07-14",
+        "ticker": "ABCB4",
+        "type": "C",
+        "qty": 20,
+        "price": 17.79,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-07-25",
+        "ticker": "TAEE11",
+        "type": "C",
+        "qty": 7,
+        "price": 36.21,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-07-25",
+        "ticker": "TAEE11",
+        "type": "C",
+        "qty": 6,
+        "price": 36.13,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-08-08",
+        "ticker": "TAEE11",
+        "type": "C",
+        "qty": 10,
+        "price": 35.40,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-08-14",
+        "ticker": "VALE3",
+        "type": "C",
+        "qty": 5,
+        "price": 61.99,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-08-17",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 20,
+        "price": 30.20,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-08-17",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 10,
+        "price": 29.80,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-08-25",
+        "ticker": "ABCB4",
+        "type": "C",
+        "qty": 25,
+        "price": 17.80,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-10-31",
+        "ticker": "KLBN4",
+        "type": "C",
+        "qty": 50,
+        "price": 4.30,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-10-31",
+        "ticker": "KEPL3",
+        "type": "C",
+        "qty": 10,
+        "price": 10.50,
+        "costs": 0.0
+    },
+    {
+        "date": "2023-10-31",
+        "ticker": "KEPL3",
+        "type": "C",
+        "qty": 20,
+        "price": 10.05,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-01-12",
+        "ticker": "GOAU4",
+        "type": "C",
+        "qty": 30,
+        "price": 10.05,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-03-28",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 5,
+        "price": 32.58,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-05-02",
+        "ticker": "TAEE11",
+        "type": "C",
+        "qty": 11,
+        "price": 35.93,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-05-07",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 5,
+        "price": 32.88,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-05-09",
+        "ticker": "KLBN4",
+        "type": "C",
+        "qty": 32,
+        "price": 2.85,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-05-23",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 15,
+        "price": 32.97,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-05-23",
+        "ticker": "ABCB4",
+        "type": "C",
+        "qty": 5,
+        "price": 21.41,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-06-12",
+        "ticker": "VALE3",
+        "type": "C",
+        "qty": 3,
+        "price": 61.43,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-07-16",
+        "ticker": "VALE3",
+        "type": "C",
+        "qty": 9,
+        "price": 61.90,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-07-16",
+        "ticker": "KEPL3",
+        "type": "V",
+        "qty": 65,
+        "price": 10.05,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-09-04",
+        "ticker": "VALE3",
+        "type": "C",
+        "qty": 10,
+        "price": 56.74,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-10-09",
+        "ticker": "ABCB4",
+        "type": "C",
+        "qty": 25,
+        "price": 20.82,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-10-09",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 10,
+        "price": 33.90,
+        "costs": 0.0
+    },
+    {
+        "date": "2024-10-16",
+        "ticker": "SARE11",
+        "type": "C",
+        "qty": 45,
+        "price": 0.0,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-02-04",
+        "ticker": "VALE3",
+        "type": "C",
+        "qty": 10,
+        "price": 54.28,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-02-04",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 10,
+        "price": 38.94,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-02-04",
+        "ticker": "ABCB4",
+        "type": "C",
+        "qty": 10,
+        "price": 20.12,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-03-06",
+        "ticker": "PETR4",
+        "type": "C",
+        "qty": 15,
+        "price": 34.14,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-03-24",
+        "ticker": "VALE3",
+        "type": "C",
+        "qty": 10,
+        "price": 57.07,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-03-28",
+        "ticker": "ABCB4",
+        "type": "C",
+        "qty": 15,
+        "price": 20.80,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-03-28",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 15,
+        "price": 40.31,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-01",
+        "ticker": "KLBN4",
+        "type": "C",
+        "qty": 98,
+        "price": 3.80,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-03",
+        "ticker": "BRBI11",
+        "type": "C",
+        "qty": 100,
+        "price": 13.71,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-04",
+        "ticker": "PETR4",
+        "type": "C",
+        "qty": 20,
+        "price": 34.66,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-04",
+        "ticker": "VALE3",
+        "type": "C",
+        "qty": 5,
+        "price": 53.40,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-04",
+        "ticker": "BRBI11",
+        "type": "C",
+        "qty": 30,
+        "price": 13.58,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-08",
+        "ticker": "PETR4",
+        "type": "C",
+        "qty": 10,
+        "price": 32.52,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-10",
+        "ticker": "PETR4",
+        "type": "C",
+        "qty": 15,
+        "price": 31.50,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-11",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 10,
+        "price": 39.38,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-17",
+        "ticker": "PETR4",
+        "type": "C",
+        "qty": 10,
+        "price": 30.66,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-04-24",
+        "ticker": "PETR4",
+        "type": "C",
+        "qty": 35,
+        "price": 30.18,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-05-06",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 20,
+        "price": 39.16,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-05-13",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 25,
+        "price": 38.00,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-06-03",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 20,
+        "price": 36.78,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-06-23",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 20,
+        "price": 35.48,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-07-03",
+        "ticker": "BRBI11",
+        "type": "C",
+        "qty": 70,
+        "price": 15.68,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-07-23",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 20,
+        "price": 33.81,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-07-31",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 20,
+        "price": 33.63,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-07-31",
+        "ticker": "PETR4",
+        "type": "C",
+        "qty": 20,
+        "price": 32.54,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-08-25",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 25,
+        "price": 32.10,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-08-25",
+        "ticker": "BRBI11",
+        "type": "C",
+        "qty": 30,
+        "price": 15.71,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-09-23",
+        "ticker": "BBSE3",
+        "type": "C",
+        "qty": 20,
+        "price": 33.43,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-09-29",
+        "ticker": "COIN11",
+        "type": "C",
+        "qty": 25,
+        "price": 83.60,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-11-06",
+        "ticker": "PETR4",
+        "type": "C",
+        "qty": 30,
+        "price": 30.98,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-12-05",
+        "ticker": "BTLG11",
+        "type": "C",
+        "qty": 2,
+        "price": 162.03,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-12-05",
+        "ticker": "SARE11",
+        "type": "V",
+        "qty": 50,
+        "price": 6.48,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-12-22",
+        "ticker": "KLBN4",
+        "type": "C",
+        "qty": 4,
+        "price": 12.95,
+        "costs": 0.0
+    },
+    {
+        "date": "2025-12-22",
+        "ticker": "GOAU4",
+        "type": "C",
+        "qty": 9,
+        "price": 8.30,
+        "costs": 0.0
+    }
+]

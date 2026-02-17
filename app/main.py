@@ -19,6 +19,10 @@ from app.data.database import StockDatabase
 from app.services.fundamentals_service import get_company_quality_analysis
 from app.ui.quality_tables import render_quality_section
 
+# Antigravity Views
+from app.ui.portfolio_view import render_portfolio_view
+from app.ui.antigravity_dashboard import render_antigravity_dashboard
+
 @st.cache_resource
 def start_background_jobs():
     updater.start()
@@ -64,26 +68,34 @@ def main():
     apply_custom_css()
     start_background_jobs()
     
-    if "view" not in st.session_state:
-        st.session_state.view = "home"
-    if "selected_ticker" not in st.session_state:
-        st.session_state.selected_ticker = None
+    # Navigation Layer
+    nav_mode = render_sidebar()
+
+    if nav_mode == "Home":
+        # Existing Home logic
+        if "view" not in st.session_state:
+            st.session_state.view = "home"
+        if "selected_ticker" not in st.session_state:
+            st.session_state.selected_ticker = None
+            
+        # Check query params for navigation (from HTML table clicks)
+        if "selected_ticker" in st.query_params:
+            ticker_param = st.query_params["selected_ticker"]
+            if ticker_param:
+                st.session_state.selected_ticker = ticker_param
+                st.session_state.view = "details"
+
+        # Exibir a Home ou Detalhes
+        if st.session_state.view == "home":
+            render_home()
+        else:
+            render_details()
+            
+    elif nav_mode == "Carteira":
+        render_portfolio_view()
         
-    # Check query params for navigation (from HTML table clicks)
-    if "selected_ticker" in st.query_params:
-        ticker_param = st.query_params["selected_ticker"]
-        if ticker_param:
-            st.session_state.selected_ticker = ticker_param
-            st.session_state.view = "details"
-            # Optional: Clear param so it doesn't persist if we go back home
-            # But kept simple for now. 
-
-
-    # Exibir a Home ou Detalhes
-    if st.session_state.view == "home":
-        render_home()
-    else:
-        render_details()
+    elif nav_mode == "Estrategista":
+        render_antigravity_dashboard()
 
 def render_home():
     st.title("📊 Monitor de Qualidade")
