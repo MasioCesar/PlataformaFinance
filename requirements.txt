@@ -1,5 +1,4 @@
 streamlit==1.40.0
 plotly==5.22.0
 pandas==2.2.0
-beautifulsoup4
-requests
+yfinance==0.2.54

@@ -1,48 +1,43 @@
-# 📈 Plataforma de Análise Fundamentalista (B3)
+# Plataforma de Analise Fundamentalista (B3)
 
-Uma aplicação robusta desenvolvida em Python + Streamlit para análise automática de ações da bolsa brasileira. O sistema coleta dados fundamentalistas, calcula scores de qualidade (Valuation, Checklist, Piotroski) e exibe tudo em um dashboard interativo.
+Aplicacao em Python + Streamlit para monitorar acoes da B3 com coleta via `yfinance` e persistencia local em JSON.
 
-## 🚀 Funcionalidades
+## Principais pontos
 
--   **Smart Scheduling (Agendamento Inteligente)**:
-    -   🔍 **Descoberta Automática**: O sistema varre uma lista de pouco menos de **~400 ativos** (Ações e Units) e adiciona novos ao monitoramento a cada 2 minutos.
-    -   ⚡ **Atualização de Preço**: Preços são atualizados a cada 12 horas.
-    -   📊 **Atualização Completa**: Dados fundamentalistas são atualizados a cada 2 semanas.
--   **Análise de Qualidade Multifatorial**:
-    -   ✅ **Checklist Fundamentalista**: Avalia saúde financeira básica (ROE, Dívida, Margem).
-    -   🔍 **Valuation Quality**: Identifica ações baratas (P/L, P/VP, EV/EBITDA, Dividend Yield).
-    -   ♟️ **Piotroski F-Score**: Score contábil avançado de 0 a 9 pontos.
--   **Database Local**: Persistência de dados em JSON (`stocks_database.json`) que cresce automaticamente conforme novos ativos são descobertos.
--   **Sem Dependências Instáveis**: Scraping próprio (sem yfinance) com fallback automático.
+- Coleta de dados de mercado e fundamentos via `yfinance`.
+- Persistencia separada em 2 arquivos:
+  - `stocks_database.json`: dados completos do ativo, analises e valuation.
+  - `stocks_price_chart.json`: historico de precos para graficos.
+- Atualizacao em background com fila e politicas de idade dos dados.
+- Analise de qualidade por 3 estrategias:
+  - Checklist Fundamentalista
+  - Valuation Quality
+  - Piotroski (adaptado para os dados disponiveis)
 
-## 🛠️ Tecnologias Utilizadas
+## Estrutura resumida
 
--   **Python 3.10+**
--   **Streamlit** (Interface Web)
--   **Pandas** (Manipulação de Dados)
--   **Plotly** (Gráficos)
--   **BeautifulSoup4** (Web Scraping)
--   **Threads** (Processamento em Background)
+```text
+app/
+  data/       # Coleta e persistencia
+  domain/     # Regras de negocio puras
+  services/   # Orquestracao e worker
+  ui/         # Componentes Streamlit
+  main.py     # Entrada da aplicacao
+```
 
-## 📦 Instalação e Execução
+## Requisitos
 
-1.  **Clone o repositório ou baixe os arquivos.**
-2.  **Instale as dependências:**
-    ```bash
-    pip install -r requirements.txt
-    ```
-3.  **Execute a aplicação:**
-    ```bash
-    streamlit run app/main.py
-    ```
+- Python 3.10+
+- Dependencias em `requirements.txt`
 
-O sistema abrirá automaticamente no seu navegador.
-**Nota**: Na primeira execução, o banco de dados estará vazio. O sistema começará a adicionar **uma ação a cada 2 minutos**. Deixe-o rodando para popular sua base.
+## Como executar
 
-## 📚 Documentação Didática
+```bash
+pip install -r requirements.txt
+streamlit run app/main.py
+```
 
-Para estudantes e desenvolvedores interessados em entender a arquitetura do projeto (como funciona o *Smart Scheduling* e o *Scraping*), consulte o arquivo [DOCUMENTACAO_DIDATICA.md](./DOCUMENTACAO_DIDATICA.md).
+## Validacao local executada
 
-## ⚠️ Aviso Legal
-
-Esta ferramenta é apenas para fins educacionais e informativos. **Não constitui recomendação de investimento.** O mercado financeiro possui riscos.
+- Compilacao Python dos modulos principais (`py_compile`): ok.
+- `pytest`: nao executado porque o pacote `pytest` nao esta instalado no ambiente atual.
