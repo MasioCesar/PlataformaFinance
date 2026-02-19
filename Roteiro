@@ -1,0 +1,284 @@
+#!/usr/bin/env text
+
+ROTEIRO — EP.01 (Modo Dev Independente)
+Projeto: Plataforma de Análise Fundamentalista (B3) + Carteira (Streamlit)
+
+Objetivo do vídeo:
+- Mostrar a evolução do sistema “na prática” (time-lapse codando as partes principais)
+- Depois explicar as funções-chave e o fluxo do app (UI → dados → UI)
+- Entregar 1 vídeo longo (8–15 min) + 1 vídeo curto (20–45s)
+
+Arquivos-base deste episódio (ordem de “evolução” no timelapse):
+1) `.streamlit/config.toml` (tema)
+2) `app/data/database.py` (persistência de stocks/charts em JSON: `StockDatabase`)
+3) `src/logic/data_manager.py` (persistência da carteira: transações em JSON)
+4) `app/ui/sidebar.py` (navegação)
+5) `app/ui/portfolio_view.py` (tela da carteira: abas + cálculos + lançamentos)
+6) `app/main.py` (roteamento Home/Carteira + renderização do app)
+
+Comandos de execução (para captura da demo):
+- `streamlit run app/main.py`
+
+=====================================================================
+VÍDEO LONGO (8–15 min)
+=====================================================================
+
+0) ABERTURA (0:00–0:20)
+Tela: você + uma prévia rápida do app rodando (2–3s).
+Fala (curta e direta):
+- “Fala, pessoal. Esse é o primeiro vídeo do Modo Dev Independente.”
+- “Aqui a gente cria sistemas de verdade. Hoje: uma plataforma em Streamlit com carteira, histórico e visualizações.”
+- “Vou codar as partes principais em time‑lapse e depois te mostro como tudo funciona por dentro.”
+
+1) O QUE VAI EXISTIR NO FINAL (0:20–1:00)
+Tela: app rodando (rápida passada pelas telas).
+Checklist na tela (texto):
+- Home com lista de ações
+- Tela de Carteira com abas
+- Lançamentos (compra/venda) + persistência local
+Fala:
+- “O foco é: arquitetura simples, persistência local e UI bem organizada.”
+
+2) MAPA DO PROJETO (1:00–1:30)
+Tela: explorador de arquivos aberto.
+Fala:
+- “Eu separo em camadas: UI em `app/ui`, dados em `app/data` e lógica de carteira em `src/logic`.”
+- “O `app/main.py` é o ponto de entrada e decide qual tela renderizar.”
+
+3) TIME‑LAPSE — CONSTRUINDO POR ETAPAS (1:30–7:30)
+Regra de edição:
+- Cada etapa começa com um título grande (2s) + depois timelapse acelerado.
+- Sempre que uma parte ficar “funcional”, corta pra 2–3s em velocidade normal mostrando o resultado.
+
+---------------------------------------------------------------------
+ETAPA A — TEMA E “CARINHA” (1:30–1:50)
+Arquivo: `.streamlit/config.toml`
+O que codar/ajustar:
+- Definir theme: `primaryColor`, `backgroundColor`, `secondaryBackgroundColor`, `textColor`, `font`
+Objetivo no vídeo:
+- Mostrar que você já começa com identidade visual (e o app fica agradável desde cedo).
+Voz/legenda (curta):
+- “Primeiro eu configuro o tema pra já ter cara de produto.”
+
+PÓS TIMELAPSE (fala, 10s):
+- “Isso aqui é só tema, mas muda muito a percepção: já parece uma plataforma.”
+
+---------------------------------------------------------------------
+ETAPA B — PERSISTÊNCIA LOCAL (STOCKS/CHARTS) (1:50–2:40)
+Arquivo: `app/data/database.py`
+Ordem de codar (funções/métodos):
+1) Constantes e lock:
+   - `STOCKS_DB_FILE`, `CHARTS_DB_FILE`, `_db_lock`
+2) Classe:
+   - `class StockDatabase`
+3) Inicialização:
+   - `__init__()` → chama `_ensure_db_files()`
+4) Garantir arquivos:
+   - `_ensure_db_files()` (cria JSON base com `updated_at` + dicionários)
+5) Leitura:
+   - `_load_stocks_db()`, `_load_charts_db()`
+6) Escrita:
+   - `save_stock()`, `save_chart()`, `save_stock_bundle()`
+7) Consultas:
+   - `get_stock()`, `get_chart()`, `get_all_stocks()`, `get_all_charts()`
+8) Atualização parcial:
+   - `update_stock_fields()`
+
+O que mostrar em tela:
+- Você implementando a classe e depois chamando rapidinho no app (ou deixando pronto pra usar).
+Legendas sugeridas:
+- “Persistência em JSON (thread‑safe)”
+- “2 bases: dados do ativo + histórico de preços”
+
+PÓS TIMELAPSE (fala, 20–30s):
+- “Eu separo em dois arquivos: um com os dados completos do ativo e outro só com séries históricas.”
+- “E eu deixo thread-safe porque tem atualização em background no app.”
+
+---------------------------------------------------------------------
+ETAPA C — PERSISTÊNCIA DA CARTEIRA (TRANSAÇÕES) (2:40–3:20)
+Arquivo: `src/logic/data_manager.py`
+Ordem de codar (funções):
+1) Caminhos:
+   - `BASE_DIR`, `DATA_DIR`, `PORTFOLIO_FILE`
+2) Helpers:
+   - `_load_json(filepath)` (retorna lista vazia se não existir/der erro)
+   - `_save_json(filepath, data)`
+3) API de carteira:
+   - `load_portfolio()`
+   - `save_portfolio_transaction(transaction)`
+   - `load_portfolio_df()` (DataFrame com colunas padrão)
+
+O que mostrar em tela:
+- Você salvando 1 transação e confirmando que `data/my_portfolio.json` recebe o registro.
+Legendas sugeridas:
+- “Carteira = histórico de lançamentos”
+- “Salvar/Carregar em JSON + DataFrame pra UI”
+
+PÓS TIMELAPSE (fala, 20s):
+- “Minha carteira nasce do histórico: cada compra/venda vira uma linha.”
+- “Depois eu transformo isso em DataFrame pra ficar fácil de calcular e renderizar.”
+
+---------------------------------------------------------------------
+ETAPA D — NAVEGAÇÃO (3:20–3:40)
+Arquivo: `app/ui/sidebar.py`
+Ordem de codar (funções/constantes):
+1) `NAV_ITEMS = ("Home", "Carteira")`
+2) `render_sidebar() -> str` (radio e retorno do modo)
+
+Objetivo no vídeo:
+- Mostrar que o app tem duas “áreas” desde cedo.
+Legenda sugerida:
+- “Sidebar = roteador de telas”
+
+PÓS TIMELAPSE (fala, 10s):
+- “A sidebar devolve um ‘modo’ e o main só decide o que renderizar.”
+
+---------------------------------------------------------------------
+ETAPA E — TELA DA CARTEIRA (EVOLUINDO EM CAMADAS) (3:40–6:40)
+Arquivo: `app/ui/portfolio_view.py`
+Meta da etapa:
+- Começar simples (tabela) e ir evoluindo (aba lançamentos → cálculos → gráficos → proventos).
+
+Ordem de codar (por “evolução”):
+E1) Base (mínimo funcional):
+- `render_portfolio_view()`:
+  - `df_portfolio = _prepare_transactions(data_manager.load_portfolio_df())`
+  - Tabs: `["Resumo", "Proventos", "Metas", "Analise", "Lancamentos"]`
+  - Placeholder com `st.info()` nos módulos em construção
+- `_safe_float(value)`
+- `_prepare_transactions(df_tx, tx_filter="Todos")` (parse de data, ticker, filtro C/V)
+
+E2) Lançamentos (primeiro “uau”: salvar e aparecer):
+- `_render_launches_tab(df_portfolio)`
+  - inputs: data, ticker, tipo, qty, preço, custos
+  - botão: chama `data_manager.save_portfolio_transaction(...)`
+  - `st.rerun()` pra atualizar tela
+
+E3) Posições (tabela útil de verdade):
+- `_build_positions_dataframe(df_tx, db)`
+- `_render_positions_table(df_positions)`
+
+E4) Evolução do patrimônio (gráfico):
+- `_build_price_series(db, tickers)` + `_price_at(...)`
+- `_build_growth_dataframe(df_tx, db)`
+- `_filter_period(df_growth, period_option)`
+- `_render_growth_chart(df_growth)` (plotly)
+
+E5) Proventos (dividendos recebidos):
+- `_build_dividends_series(db, tickers)`
+- `_position_qty_until(tx_ticker, as_of)`
+- `_dividends_received_by_ticker(df_tx, dividends_map, as_of)`
+
+O que mostrar em tela (cortes em velocidade normal):
+- Depois do E2: “Salvei um lançamento → apareceu no histórico”
+- Depois do E3: “Tabela de posições” com percentuais/saldos
+- Depois do E4: “Gráfico de evolução” na aba Resumo
+- Depois do E5: “Total em dividendos” na aba Proventos
+
+Legendas sugeridas (durante o timelapse):
+- “Carteira: do zero ao útil”
+- “Abas + cálculos + persistência”
+
+PÓS TIMELAPSE (fala, 40–60s):
+- “A carteira aqui é um pipeline: transações → DataFrame → posições → métricas → gráficos.”
+- “A UI só chama funções pequenas e previsíveis. Isso facilita manter e adicionar módulo depois.”
+
+---------------------------------------------------------------------
+ETAPA F — MAIN (ORQUESTRAÇÃO) (6:40–7:30)
+Arquivo: `app/main.py`
+Ordem de codar (funções):
+F1) Setup e background:
+- `start_background_jobs()` (cache_resource)
+F2) Helpers de formatação/segurança:
+- `_safe_float()`, `_fmt_brl()`, `_fmt_percent()`, `_normalize_dividend_yield()`
+F3) Home:
+- `_sanitize_ceilings_for_display(stock_data)`
+- `_build_home_df(stocks, charts)`
+- `render_home()`
+F4) Detalhes:
+- `_build_history_df(chart_data)`
+- `_filter_history_by_period(history_df, period_label)`
+- `_extract_selected_ticker()`
+- `render_details(ticker)`
+F5) Entrada:
+- `main()`:
+  - `st.set_page_config(...)`
+  - `apply_custom_css()`
+  - `db = StockDatabase()`
+  - `should_run_background_update(db)` → `start_background_jobs()`
+  - `nav_mode = render_sidebar()`
+  - roteia: `Home` → `render_home()`/`render_details()` e `Carteira` → `render_portfolio_view()`
+
+O que mostrar (velocidade normal, 3–5s):
+- Você alternando Home/Carteira e abrindo um ticker via query_params.
+
+PÓS TIMELAPSE (fala, 30s):
+- “O `main` é o maestro: ele não tem lógica de UI específica, só chama componentes.”
+- “Isso deixa a aplicação crescer sem virar um arquivo gigante impossível de mexer.”
+
+4) EXPLICAÇÃO DIDÁTICA (7:30–13:30)
+Formato:
+- 1 min “fluxo geral”
+- 1 min “persistência”
+- 2–3 min “carteira por dentro”
+- 1 min “como eu penso evolução”
+
+Script (falar apontando trechos):
+- Fluxo:
+  - “Sidebar escolhe o modo. Main decide qual view renderizar.”
+  - “Home lê `StockDatabase` e mostra lista e detalhes.”
+  - “Carteira lê `data_manager`, calcula e renderiza.”
+- Persistência:
+  - “`StockDatabase` guarda dados e charts em JSON separado.”
+  - “`data_manager` guarda lançamentos. Isso vira a base de tudo na carteira.”
+- Carteira:
+  - “Eu começo pelo primeiro loop de valor: salvar lançamento e ver na tela.”
+  - “Depois eu evoluo pra posições, gráficos e proventos.”
+
+5) DEMO FINAL (13:30–14:30)
+Roteiro da demo (sem enrolar):
+1) Ir em Carteira → Lancamentos
+2) Salvar 1 compra
+3) Mostrar no histórico
+4) Ir no Resumo → ver posições/gráfico
+5) (Opcional) Mostrar Proventos
+
+6) ENCERRAMENTO + PRÓXIMO EP (14:30–15:00)
+Fala:
+- “No próximo episódio eu vou evoluir isso com [1 feature]: metas / análise / exportação / performance.”
+- “Comenta qual módulo você quer primeiro e se inscreve pra acompanhar a série.”
+
+=====================================================================
+VÍDEO CURTO (20–45s) — ROTEIRO PRONTO
+=====================================================================
+
+0:00–0:02 (Hook)
+Texto na tela: “Construindo um sistema (de verdade)”
+Fala: “Primeiro episódio do Modo Dev Independente.”
+
+0:02–0:18 (Timelapse)
+Textos (cortes rápidos):
+- “Tema”
+- “Persistência (JSON)”
+- “Carteira”
+- “Lançamentos”
+- “Gráficos”
+
+0:18–0:35 (Demo em velocidade normal)
+Mostrar:
+- Salvar lançamento → aparece
+- Resumo com tabela/gráfico
+Fala: “Agora tá funcional e modular.”
+
+0:35–0:45 (CTA)
+Texto: “Quer a Parte 2?”
+Fala: “Comenta a próxima feature.”
+
+=====================================================================
+CHECKLIST DE GRAVAÇÃO (para não esquecer)
+=====================================================================
+- Gravar 1 take do app rodando (Home e Carteira) antes do timelapse (pra usar na abertura)
+- Timelapse em blocos (A→F) com títulos na tela
+- Separar 4 cortes “resultado em velocidade normal”: após Lançamentos, após Posições, após Gráfico, após Proventos
+- Gravar explicação final apontando os arquivos (sem ler tudo; só as funções principais)
+

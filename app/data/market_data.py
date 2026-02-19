@@ -1,299 +1,232 @@
-import pandas as pd
-import numpy as np
 import logging
-import streamlit as st
 import random
-import requests
-import json
-from io import StringIO
-from datetime import datetime, timedelta
-from bs4 import BeautifulSoup
+import time
+from datetime import datetime
+from threading import Lock
+from typing import Any, Callable
 
-logging.basicConfig(level=logging.INFO)
+import pandas as pd
+import yfinance as yf
+
 logger = logging.getLogger(__name__)
 
-# Configuração de Headers para parecer browser real
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8',
-    'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7'
-}
+_request_lock = Lock()
+_last_request_at = 0.0
+_min_interval_seconds = 3.0
+_rate_limited_until = 0.0
+_rate_limited_failures = 0
 
-def _parse_br_floats(val):
-    if not isinstance(val, str):
-        return val
-        
-    val = val.replace('R$', '').replace('%', '').strip()
-    
-    if '.' in val and ',' in val:
-        val = val.replace('.', '').replace(',', '.')
-    elif ',' in val:
-        val = val.replace(',', '.')
-    
-    try:
-        return float(val)
-    except:
-        return 0.0
 
 def _ensure_suffix(ticker: str) -> str:
     ticker = ticker.strip().upper()
-    return f"{ticker}.SA" if not ticker.endswith(".SA") else ticker
+    return ticker if ticker.endswith(".SA") else f"{ticker}.SA"
 
-def _fetch_statusinvest_dividends(ticker: str):
-    clean_ticker = ticker.replace(".SA", "").upper()
-    
-    url = "https://statusinvest.com.br/acao/getearnings"
-    params = {
-        "Ticker": clean_ticker,
-        "Start": "2015-01-01",
-        "End": "2030-12-31",
-        "GroupedBy": "1" 
-    }
-    
-    headers = HEADERS.copy()
-    headers['Referer'] = f'https://statusinvest.com.br/acoes/{clean_ticker.lower()}'
-    headers['X-Requested-With'] = 'XMLHttpRequest'
-    
-    try:
-        r = requests.get(url, params=params, headers=headers, timeout=5)
-        if r.status_code == 200:
-            data = r.json()
-            if not data: 
+
+def _rate_limited_call(fn: Callable[[], Any], retries: int = 3) -> Any:
+    global _last_request_at, _rate_limited_until, _rate_limited_failures
+    for attempt in range(1, retries + 1):
+        try:
+            with _request_lock:
+                now = time.time()
+                if now < _rate_limited_until:
+                    return None
+                elapsed = time.time() - _last_request_at
+                wait_seconds = _min_interval_seconds - elapsed
+                if wait_seconds > 0:
+                    time.sleep(wait_seconds)
+                result = fn()
+                _last_request_at = time.time()
+                _rate_limited_failures = 0
+            return result
+        except Exception as exc:
+            message = str(exc).lower()
+            if "too many requests" in message or "rate limited" in message or "429" in message:
+                _rate_limited_failures += 1
+                cooldown = min(900, 60 * _rate_limited_failures)
+                _rate_limited_until = time.time() + cooldown
+                logger.warning("yfinance rate limited; cooling down for %ss", cooldown)
                 return None
-            
-            years = []
-            values = []
-            
-            if isinstance(data, list):
-                for item in data:
-                    y = item.get('year') or item.get('y') or item.get('rank')
-                    v = item.get('value') or item.get('v') or item.get('earning')
-                    
-                    if y and v is not None:
-                         years.append(pd.Timestamp(f"{y}-12-31"))
-                         values.append(float(v))
-            
-            if values:
-                return pd.Series(values, index=years).sort_index()
-                
-    except Exception:
-        pass
-        
+            if attempt == retries:
+                logger.warning("yfinance failed after %s attempts: %s", retries, exc)
+                return None
+            backoff = (attempt * 1.3) + random.uniform(0.3, 0.9)
+            time.sleep(backoff)
     return None
 
-def _scrape_investidor10(ticker: str):
-    clean_ticker = ticker.replace(".SA", "").lower()
-    
-    url = f"https://investidor10.com.br/acoes/{clean_ticker}/"
-    
-    price = None
-    dividends = None
-    
+
+def _safe_float(value: Any) -> float | None:
     try:
-        r = requests.get(url, headers=HEADERS, timeout=8)
-        if r.status_code != 200: return None, None
-            
-        soup = BeautifulSoup(r.text, 'html.parser')
-        
-        # 1. Tentar pegar Cotação
+        if value is None or pd.isna(value):
+            return None
+        return float(value)
+    except Exception:
+        return None
+
+
+def _normalize_dataframe(df: pd.DataFrame, max_rows: int | None = None) -> list[dict]:
+    if df is None or df.empty:
+        return []
+
+    data = df.copy()
+    if max_rows:
+        data = data.tail(max_rows)
+    data = data.reset_index()
+
+    records: list[dict] = []
+    for _, row in data.iterrows():
+        record = {}
+        for col, value in row.items():
+            key = str(col)
+            if isinstance(value, pd.Timestamp):
+                record[key] = value.strftime("%Y-%m-%d")
+            elif hasattr(value, "item"):
+                try:
+                    record[key] = value.item()
+                except Exception:
+                    record[key] = str(value)
+            elif pd.isna(value):
+                record[key] = None
+            else:
+                record[key] = value
+        records.append(record)
+    return records
+
+
+def _series_to_records(series: pd.Series) -> list[dict]:
+    if series is None or series.empty:
+        return []
+    result = []
+    for idx, val in series.items():
+        if pd.isna(val):
+            continue
+        if isinstance(idx, pd.Timestamp):
+            dt = idx.strftime("%Y-%m-%d")
+        else:
+            dt = str(idx)
+        result.append({"date": dt, "value": float(val)})
+    return result
+
+
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, tuple):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, pd.Timestamp):
+        return value.isoformat()
+    if hasattr(value, "item"):
         try:
-            # Procura cards no topo
-            cards = soup.find_all('div', class_='_card')
-            for card in cards:
-                header = card.find('div', class_='_card-header')
-                if header and 'Cotação' in header.get_text():
-                    val = card.find('div', class_='_card-header-value') or card.find('span', class_='value')
-                    if val:
-                        price = _parse_br_floats(val.get_text())
-                        break
-            
-            if price is None:
-                # Fallback: primeiro valor grande
-                first_val = soup.find('div', class_='_card-header-value')
-                if first_val:
-                    price = _parse_br_floats(first_val.get_text())
-                        
-        except Exception: 
-            pass
-            
-        # 2. Tentar pegar Dividendos (Tabela)
-        try:
-            dfs = pd.read_html(StringIO(r.text), decimal=',', thousands='.')
-            
-            for i, df in enumerate(dfs):
-                cols = [str(c).lower() for c in df.columns]
-                
-                if any('pagamento' in c for c in cols) and any('valor' in c for c in cols):
-                    df.columns = cols
-                    col_data = next(c for c in df.columns if 'pagamento' in c)
-                    col_valor = next(c for c in df.columns if 'valor' in c)
-                    
-                    df['ValorReal'] = df[col_valor].apply(_parse_br_floats)
-                    df[col_data] = pd.to_datetime(df[col_data], format='%d/%m/%Y', errors='coerce')
-                    
-                    mean_val = df['ValorReal'].mean()
-                    
-                    if mean_val > 50:
-                         continue 
-                    
-                    df = df.dropna(subset=[col_data, 'ValorReal'])
-                    df = df.set_index(col_data).sort_index()
-                    
-                    dividends = df['ValorReal']
-                    break
+            return value.item()
         except Exception:
-             pass
-
-        return price, dividends
-
-    except Exception:
-        return None, None
-
-def _fetch_brapi_history(ticker: str, period="2y"):
-    """
-    Tenta usar API pública da Brapi (Free Tier) ou similar que fornece JSON.
-    Fallback para scraping de JSON em sites se disponível.
-    
-    Nota: Brapi tem limite no free tier, mas é uma opção limpa se yfinance falhar.
-    
-    Alternativa: StatusInvest TickerPrice endpoint.
-    """
-    clean_ticker = ticker.replace(".SA", "").upper()
-    url = "https://statusinvest.com.br/acao/tickerprice"
-    
-    # StatusInvest type: 4 = ação? Precisa verificar.
-    # Geralmente type 4 funciona para ações.
-    params = {
-        "ticker": clean_ticker,
-        "type": "4", 
-        "cur": "BRL"
-    }
-    
-    headers = HEADERS.copy()
-    headers['Referer'] = f'https://statusinvest.com.br/acoes/{clean_ticker.lower()}'
-    
+            return str(value)
     try:
-        r = requests.get(url, params=params, headers=headers, timeout=10)
-        if r.status_code == 200:
-            data = r.json()
-            if not data or not isinstance(data, list) or not data[0].get('prices'):
-                return None
-            
-            # Formato StatusInvest: [{"prices": [{"price": X, "date": "dd/MM/yy HH:mm"}, ...]} ...]
-            prices_list = data[0]['prices']
-            
-            rows = []
-            for p in prices_list:
-                dt_str = p.get('date')
-                val = p.get('price')
-                if dt_str and val:
-                    dt = datetime.strptime(dt_str, "%d/%m/%y %H:%M")
-                    rows.append({"Date": dt, "Close": float(val), "Open": float(val), "High": float(val), "Low": float(val), "Volume": 0})
-            
-            df = pd.DataFrame(rows)
-            df = df.set_index("Date").sort_index()
-            
-            # Filtrar período
-            if period == "2y":
-                start_date = datetime.now() - timedelta(days=365*2)
-                df = df[df.index >= start_date]
-                
-            return df
-            
-    except Exception as e:
-        logger.error(f"Erro scraping history StatusInvest {ticker}: {e}")
+        if pd.isna(value):
+            return None
+    except Exception:
         pass
-        
-    return None
+    return value
 
-def _generate_mock_dividends(ticker: str, years: int) -> pd.Series:
-    current_year = datetime.now().year
-    dates = []
-    values = []
-    base_div = 2.5 
-    if "BBAS" in ticker: base_div = 4.5
-    
-    for y in range(current_year - years, current_year + 1):
-        for month in [4, 9]:
-            dates.append(pd.Timestamp(f"{y}-{month}-15"))
-            values.append((base_div / 2) * random.uniform(0.9, 1.1))
-    
-    return pd.Series(values, index=dates).sort_index()
 
-def _generate_mock_price(ticker: str) -> float:
-    prices = {"BBAS3": 27.5, "VALE3": 62.0, "PETR4": 36.0}
-    base = prices.get(ticker.replace(".SA", ""), 30.0)
-    return base * random.uniform(0.95, 1.05)
+def _history_to_chart_records(history_df: pd.DataFrame) -> list[dict]:
+    if history_df is None or history_df.empty:
+        return []
 
-def _generate_mock_history(ticker: str) -> pd.DataFrame:
-    days = 365 * 2
-    dates = pd.date_range(end=datetime.now(), periods=days, freq="B")
-    price = _generate_mock_price(ticker)
-    prices = [price]
-    for _ in range(1, len(dates)):
-        change = random.uniform(-0.02, 0.02)
-        prices.append(prices[-1] * (1 + change))
-    prices.reverse()
-    df = pd.DataFrame(data={"Close": prices, "Open": prices, "High": prices, "Low": prices, "Volume": 0}, index=dates)
-    df.index.name = "Date"
-    return df
+    expected_cols = ["Open", "High", "Low", "Close", "Adj Close", "Volume"]
+    for col in expected_cols:
+        if col not in history_df.columns:
+            history_df[col] = None
 
-from app.data.cache import get_cached_data, update_cached_data, get_dividends_from_cache
+    records = []
+    for date_idx, row in history_df.iterrows():
+        date_value = date_idx.strftime("%Y-%m-%d") if isinstance(date_idx, pd.Timestamp) else str(date_idx)
+        records.append(
+            {
+                "date": date_value,
+                "open": _safe_float(row.get("Open")) or 0.0,
+                "high": _safe_float(row.get("High")) or 0.0,
+                "low": _safe_float(row.get("Low")) or 0.0,
+                "close": _safe_float(row.get("Close")) or 0.0,
+                "adj_close": _safe_float(row.get("Adj Close")) or 0.0,
+                "volume": int((_safe_float(row.get("Volume")) or 0)),
+            }
+        )
+    return records
 
-@st.cache_data(ttl=3600)
-def get_stock_history(ticker: str, period: str = "2y") -> pd.DataFrame:
-    # Tentativa 1: StatusInvest
-    hist = _fetch_brapi_history(ticker, period)
-    if hist is not None and not hist.empty:
-        return hist
-        
-    return _generate_mock_history(ticker)
 
-@st.cache_data(ttl=3600)
-def get_stock_dividends(ticker: str, years: int = 5) -> pd.Series:
-    cached = get_cached_data(ticker)
-    if cached:
-        divs = get_dividends_from_cache(cached)
-        if not divs.empty:
-            current_year = pd.Timestamp.now().year
-            start_year = current_year - years
-            filtered = divs[divs.index.year >= start_year]
-            return filtered
+def fetch_yfinance_snapshot(ticker: str, history_period: str = "2y") -> dict:
+    symbol = ticker.replace(".SA", "").upper()
+    yf_symbol = _ensure_suffix(symbol)
+    yf_ticker = yf.Ticker(yf_symbol)
 
-    divs_status = _fetch_statusinvest_dividends(ticker)
-    if divs_status is not None and not divs_status.empty:
-        current_data = get_cached_data(ticker) or {}
-        current_price = current_data.get("price", 0.0)
-        update_cached_data(ticker, current_price, divs_status)
+    fast_info_raw = _rate_limited_call(lambda: yf_ticker.fast_info) or {}
+    info_raw = _rate_limited_call(lambda: yf_ticker.info) or {}
+    history_df = _rate_limited_call(lambda: yf_ticker.history(period=history_period, auto_adjust=False, actions=False))
+    dividends_series = _rate_limited_call(lambda: yf_ticker.dividends)
+    splits_series = _rate_limited_call(lambda: yf_ticker.splits)
 
-        current_year = pd.Timestamp.now().year
-        start_year = current_year - years
-        filtered = divs_status[divs_status.index.year >= start_year]
-        return filtered
+    income_stmt = _rate_limited_call(lambda: yf_ticker.income_stmt)
+    quarterly_income_stmt = _rate_limited_call(lambda: yf_ticker.quarterly_income_stmt)
+    balance_sheet = _rate_limited_call(lambda: yf_ticker.balance_sheet)
+    quarterly_balance_sheet = _rate_limited_call(lambda: yf_ticker.quarterly_balance_sheet)
+    cashflow = _rate_limited_call(lambda: yf_ticker.cashflow)
+    quarterly_cashflow = _rate_limited_call(lambda: yf_ticker.quarterly_cashflow)
+    earnings_dates = _rate_limited_call(lambda: yf_ticker.earnings_dates)
+    recommendations = _rate_limited_call(lambda: yf_ticker.recommendations)
 
-    _, divs_scraped = _scrape_investidor10(ticker)
-    if divs_scraped is not None and not divs_scraped.empty:
-        current_data = get_cached_data(ticker) or {}
-        current_price = current_data.get("price", 0.0)
-        update_cached_data(ticker, current_price, divs_scraped)
+    current_price = _safe_float(fast_info_raw.get("lastPrice")) or _safe_float(info_raw.get("currentPrice")) or 0.0
 
-        current_year = pd.Timestamp.now().year
-        start_year = current_year - years
-        filtered = divs_scraped[divs_scraped.index.year >= start_year]
-        return filtered
-        
-    return _generate_mock_dividends(ticker, years)
+    return {
+        "ticker": symbol,
+        "yf_ticker": yf_symbol,
+        "fetched_at": datetime.now().isoformat(),
+        "price": current_price,
+        "currency": info_raw.get("currency") or "BRL",
+        "company_name": info_raw.get("longName") or info_raw.get("shortName") or symbol,
+        "sector": info_raw.get("sector"),
+        "industry": info_raw.get("industry"),
+        "exchange": info_raw.get("exchange"),
+        "market_cap": _safe_float(info_raw.get("marketCap")),
+        "shares_outstanding": _safe_float(info_raw.get("sharesOutstanding")),
+        "fast_info": _json_safe(dict(fast_info_raw)),
+        "info": _json_safe(info_raw),
+        "dividends": _series_to_records(dividends_series if isinstance(dividends_series, pd.Series) else pd.Series(dtype=float)),
+        "splits": _series_to_records(splits_series if isinstance(splits_series, pd.Series) else pd.Series(dtype=float)),
+        "statements": {
+            "income_stmt_annual": _normalize_dataframe(income_stmt if isinstance(income_stmt, pd.DataFrame) else pd.DataFrame()),
+            "income_stmt_quarterly": _normalize_dataframe(
+                quarterly_income_stmt if isinstance(quarterly_income_stmt, pd.DataFrame) else pd.DataFrame()
+            ),
+            "balance_sheet_annual": _normalize_dataframe(balance_sheet if isinstance(balance_sheet, pd.DataFrame) else pd.DataFrame()),
+            "balance_sheet_quarterly": _normalize_dataframe(
+                quarterly_balance_sheet if isinstance(quarterly_balance_sheet, pd.DataFrame) else pd.DataFrame()
+            ),
+            "cashflow_annual": _normalize_dataframe(cashflow if isinstance(cashflow, pd.DataFrame) else pd.DataFrame()),
+            "cashflow_quarterly": _normalize_dataframe(
+                quarterly_cashflow if isinstance(quarterly_cashflow, pd.DataFrame) else pd.DataFrame()
+            ),
+            "earnings_dates": _normalize_dataframe(earnings_dates if isinstance(earnings_dates, pd.DataFrame) else pd.DataFrame(), max_rows=30),
+            "recommendations": _normalize_dataframe(
+                recommendations if isinstance(recommendations, pd.DataFrame) else pd.DataFrame(),
+                max_rows=50,
+            ),
+        },
+        "price_chart": _history_to_chart_records(history_df if isinstance(history_df, pd.DataFrame) else pd.DataFrame()),
+    }
 
-@st.cache_data(ttl=300)
-def get_current_price(ticker: str) -> float:
-    cached = get_cached_data(ticker)
-    if cached and cached.get("price") > 0:
-        return cached["price"]
 
-    p_scraped, _ = _scrape_investidor10(ticker)
-    if p_scraped and p_scraped > 0:
-        cached_divs = get_dividends_from_cache(cached)
-        update_cached_data(ticker, p_scraped, cached_divs if not cached_divs.empty else None)
-        return p_scraped
-        
-    return _generate_mock_price(ticker)
+def fetch_yfinance_quote(ticker: str) -> dict:
+    symbol = ticker.replace(".SA", "").upper()
+    yf_symbol = _ensure_suffix(symbol)
+    yf_ticker = yf.Ticker(yf_symbol)
+
+    fast_info_raw = _rate_limited_call(lambda: yf_ticker.fast_info) or {}
+    current_price = _safe_float(fast_info_raw.get("lastPrice")) or 0.0
+
+    return {
+        "ticker": symbol,
+        "yf_ticker": yf_symbol,
+        "price": current_price,
+        "currency": "BRL",
+    }

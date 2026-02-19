@@ -7,7 +7,6 @@ import pandas as pd
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
 PORTFOLIO_FILE = os.path.join(DATA_DIR, 'my_portfolio.json')
-MARKET_FILE = os.path.join(DATA_DIR, 'market_analysis.json')
 
 def _load_json(filepath):
     if not os.path.exists(filepath):
@@ -41,27 +40,3 @@ def load_portfolio_df():
     if not data:
         return pd.DataFrame(columns=['date', 'ticker', 'type', 'qty', 'price', 'costs'])
     return pd.DataFrame(data)
-
-def load_market_analysis():
-    return _load_json(MARKET_FILE)
-
-def load_market_analysis_dict():
-    """
-    Returns market analysis as a dict keyed by ticker for easy lookup.
-    """
-    data = load_market_analysis()
-    return {item['ticker']: item for item in data}
-
-def save_market_analysis_data(analysis_data):
-    """
-    Upserts market analysis data for a specific ticker.
-    analysis_data: dict containing 'ticker', 'LPA', 'VPA', etc.
-    """
-    data = load_market_analysis()
-    # Remove existing entry for this ticker if exists
-    ticker = analysis_data['ticker']
-    data = [item for item in data if item['ticker'] != ticker]
-    
-    # Append new data
-    data.append(analysis_data)
-    _save_json(MARKET_FILE, data)
